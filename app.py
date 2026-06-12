@@ -738,6 +738,11 @@ app.include_router(setup_contacts_routes())
 from companion import setup_companion_routes
 app.include_router(setup_companion_routes())
 
+# Computer Use (screen capture + input control + approval gate)
+from routes.computer_use import setup_computer_use_routes
+app.include_router(setup_computer_use_routes())
+logger.info("Computer Use routes initialized")
+
 # ========= ROUTES (kept in app.py) =========
 
 def _serve_html_with_nonce(request: Request, file_path: str) -> HTMLResponse:

@@ -43,3 +43,8 @@ qrcode[pil]
 croniter
 pytest
 pytest-asyncio
+# Computer Use — screen capture, mouse/keyboard control, image processing
+mss>=9.0.1
+pyautogui>=0.9.54
+pillow>=10.0.0
+anthropic

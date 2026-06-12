@@ -1452,6 +1452,26 @@ async def execute_tool_block(
     elif tool == "vault_unlock":
         desc = "vault_unlock"
         result = await do_vault_unlock(content, owner=owner)
+    elif tool in ("desktop_control", "accessibility_tree", "ui_tree", "ocr",
+                  "browser_structure", "ui_intelligence"):
+        from src.safety import SafetyController
+        if tool == "desktop_control" and not SafetyController.is_unlocked():
+            desc = "desktop_control (blocked)"
+            result = {
+                "error": (
+                    "PC control is locked. Call activate_pc_control first, "
+                    "or enable it in Settings → Privacy → PC Control."
+                ),
+                "exit_code": 1,
+            }
+        elif tool == "desktop_control":
+            from src.tool_implementations import do_desktop_control
+            desc = f"desktop_control: {content.split(chr(10))[0][:60]}"
+            result = await do_desktop_control(content, owner=owner, session_id=session_id)
+        else:
+            from src.ui_intelligence.service import run_ui_intelligence
+            desc = f"{tool}: {content.split(chr(10))[0][:60]}"
+            result = await run_ui_intelligence(content, owner=owner or "")
     elif tool.startswith("mcp__"):
         # MCP tool dispatch
         mcp = get_mcp_manager()

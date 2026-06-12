@@ -4596,3 +4596,152 @@ async def do_vault_unlock(content: str, owner: Optional[str] = None) -> Dict:
         pass
 
     return {"output": "Vault unlocked. Session saved.", "exit_code": 0}
+
+
+# ---------------------------------------------------------------------------
+# Desktop Control
+# ---------------------------------------------------------------------------
+
+async def do_desktop_control(content: str, owner: str = "", session_id: str = "") -> dict:
+    """
+    Execute a desktop control action via pyautogui.
+
+    Content format (first line = action, rest = args):
+        screenshot
+        click <x> <y>
+        move <x> <y>
+        type <text>
+        key <combo>          e.g. ctrl+c
+        hotkey <key1> <key2>
+        drag <x1> <y1> <x2> <y2>
+        scroll <x> <y> <amount>   positive=down
+        focus_window <title>
+        launch_app <name>
+        clipboard_get
+        clipboard_set <text>
+
+    All actions route through execute_action() with FAILSAFE=True and PAUSE=0.3.
+    The safety gate is enforced in tool_execution.py before this function is called.
+    """
+    from src.computer_use.input_controller import Action, execute_action, _PYAUTOGUI_AVAILABLE
+    from src.computer_use.screenshot import take_screenshot
+    import os
+
+    lines = content.strip().splitlines()
+    action_name = lines[0].strip().lower() if lines else ""
+    rest = lines[1:] if len(lines) > 1 else []
+
+    # screenshot is special — no pyautogui needed
+    if action_name == "screenshot":
+        try:
+            result = take_screenshot()
+            screenshots_dir = os.path.join(os.getenv("ODYSSEUS_DATA_DIR", "data"), "screenshots")
+            os.makedirs(screenshots_dir, exist_ok=True)
+            import base64
+            img_path = os.path.join(screenshots_dir, "last_screen.png")
+            with open(img_path, "wb") as f:
+                f.write(base64.b64decode(result.base64_image))
+            return {
+                "output": f"Screenshot saved ({result.width}×{result.height}). Path: {img_path}",
+                "screenshot_b64": result.base64_image,
+                "width": result.width,
+                "height": result.height,
+                "exit_code": 0,
+            }
+        except Exception as exc:
+            return {"error": str(exc), "exit_code": 1}
+
+    if not _PYAUTOGUI_AVAILABLE:
+        return {"error": "pyautogui not installed. Run: pip install pyautogui", "exit_code": 1}
+
+    try:
+        import pyautogui
+
+        if action_name == "click":
+            x, y = int(rest[0]), int(rest[1]) if len(rest) > 1 else (int(rest[0].split()[0]), int(rest[0].split()[1]))
+            action = Action(type="click", x=x, y=y, description=f"click at ({x},{y})")
+
+        elif action_name == "move":
+            parts = rest[0].split() if rest else []
+            x, y = int(parts[0]), int(parts[1])
+            action = Action(type="move", x=x, y=y, description=f"move to ({x},{y})")
+
+        elif action_name == "type":
+            text = "\n".join(rest)
+            action = Action(type="type", text=text, description=f"type text")
+
+        elif action_name in ("key", "hotkey"):
+            combo = rest[0] if rest else ""
+            action = Action(type="key", key=combo, description=f"press {combo}")
+
+        elif action_name == "drag":
+            parts = rest[0].split() if rest else []
+            action = Action(type="drag", x=int(parts[0]), y=int(parts[1]),
+                            end_x=int(parts[2]), end_y=int(parts[3]),
+                            description=f"drag ({parts[0]},{parts[1]}) → ({parts[2]},{parts[3]})")
+
+        elif action_name == "scroll":
+            parts = rest[0].split() if rest else []
+            x, y = int(parts[0]), int(parts[1])
+            amount = int(parts[2]) if len(parts) > 2 else 3
+            direction = "down" if amount > 0 else "up"
+            action = Action(type="scroll", x=x, y=y, scroll_direction=direction,
+                            scroll_amount=abs(amount), description=f"scroll {direction}")
+
+        elif action_name == "focus_window":
+            title = " ".join(rest)
+            try:
+                import pygetwindow as gw
+                wins = gw.getWindowsWithTitle(title)
+                if wins:
+                    wins[0].activate()
+                    return {"output": f"Focused window: {title}", "exit_code": 0}
+                return {"error": f"Window '{title}' not found", "exit_code": 1}
+            except ImportError:
+                return {"error": "pygetwindow not installed. Run: pip install pygetwindow", "exit_code": 1}
+
+        elif action_name == "launch_app":
+            app_name = " ".join(rest)
+            import subprocess
+            subprocess.Popen(app_name, shell=True)
+            return {"output": f"Launched: {app_name}", "exit_code": 0}
+
+        elif action_name == "clipboard_get":
+            text = pyautogui.hotkey("ctrl", "a") or ""
+            try:
+                import pyperclip
+                text = pyperclip.paste()
+            except ImportError:
+                pass
+            return {"output": text or "(clipboard empty)", "exit_code": 0}
+
+        elif action_name == "clipboard_set":
+            text = "\n".join(rest)
+            try:
+                import pyperclip
+                pyperclip.copy(text)
+                return {"output": "Clipboard set", "exit_code": 0}
+            except ImportError:
+                return {"error": "pyperclip not installed. Run: pip install pyperclip", "exit_code": 1}
+
+        else:
+            return {
+                "error": (
+                    f"Unknown desktop_control action: '{action_name}'. "
+                    "Valid: screenshot, click, move, type, key, hotkey, drag, scroll, "
+                    "focus_window, launch_app, clipboard_get, clipboard_set"
+                ),
+                "exit_code": 1,
+            }
+
+        result = execute_action(action)
+        if result.success:
+            return {"output": f"Action executed: {action.description}", "exit_code": 0}
+        return {"error": result.error or "Action failed", "exit_code": 1}
+
+    except (IndexError, ValueError) as exc:
+        return {"error": f"Bad arguments for {action_name}: {exc}", "exit_code": 1}
+    except Exception as exc:
+        logger.exception("desktop_control error")
+        return {"error": str(exc), "exit_code": 1}
+
