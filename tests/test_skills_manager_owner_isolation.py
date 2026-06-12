@@ -24,6 +24,8 @@ silently mutates a file owned by a different user AND overwrites the
 import os
 import sys
 import textwrap
+import types
+import json
 from pathlib import Path
 from unittest.mock import MagicMock
 
@@ -38,6 +40,19 @@ for _mod in ("sqlalchemy", "sqlalchemy.orm", "sqlalchemy.ext", "sqlalchemy.ext.d
             __import__(_mod)
         except ImportError:
             sys.modules[_mod] = MagicMock()
+
+
+# Provide a no-op atomic_write_text for SkillsManager._write_skill.
+def _fake_atomic_write_text(path, content, **kw):
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
+    Path(path).write_text(content, encoding="utf-8")
+
+_fake_core = types.ModuleType("core.atomic_io")
+_fake_core.atomic_write_text = _fake_atomic_write_text
+_fake_core.atomic_write_json = lambda p, d, **kw: Path(p).write_text(
+    json.dumps(d, indent=kw.get("indent")), encoding="utf-8"
+)
+sys.modules["core.atomic_io"] = _fake_core
 
 from services.memory.skills import SkillsManager  # noqa: E402
 from services.memory.skill_format import Skill, slugify  # noqa: E402

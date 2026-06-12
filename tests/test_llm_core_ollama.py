@@ -240,3 +240,40 @@ def test_stream_llm_threads_discovered_num_ctx(monkeypatch):
     assert seen["num_ctx"] == 32768
     assert seen["stream"] is True
     assert out  # we got the SSE error chunk
+
+
+def test_anthropic_models_use_models_api_when_headers_available(monkeypatch):
+    seen = {}
+
+    def fake_get(url, headers=None, timeout=None):
+        seen["url"] = url
+        seen["headers"] = headers
+        seen["timeout"] = timeout
+        request = httpx.Request("GET", url)
+        return httpx.Response(
+            200,
+            request=request,
+            json={"data": [{"id": "claude-haiku-4-5"}, {"id": "claude-sonnet-4-6"}]},
+        )
+
+    monkeypatch.setattr(llm_core.httpx, "get", fake_get)
+
+    models = llm_core.list_model_ids(
+        "https://api.anthropic.com/v1/messages",
+        timeout=9,
+        headers={"x-api-key": "secret"},
+    )
+
+    assert models == ["claude-haiku-4-5", "claude-sonnet-4-6"]
+    assert seen["url"] == "https://api.anthropic.com/v1/models"
+    assert seen["headers"] == {"x-api-key": "secret"}
+    assert seen["timeout"] == 9
+
+
+def test_anthropic_models_fall_back_to_static_list(monkeypatch):
+    def fake_get(*_args, **_kwargs):
+        raise httpx.ConnectError("offline")
+
+    monkeypatch.setattr(llm_core.httpx, "get", fake_get)
+
+    assert llm_core.list_model_ids("https://api.anthropic.com") == llm_core.ANTHROPIC_MODELS

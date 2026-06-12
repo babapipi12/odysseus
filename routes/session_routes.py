@@ -517,6 +517,7 @@ def setup_session_routes(session_manager: SessionManager, config: dict, webhook_
                     db.commit()
             finally:
                 db.close()
+            session_manager.save_sessions()
             result["model"] = model
             result["endpoint_url"] = endpoint_url
         return result

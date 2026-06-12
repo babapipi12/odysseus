@@ -254,9 +254,17 @@ def _set_cached_response(cache_key: str, response: str) -> None:
 # ── Anthropic native API adapter ──
 
 ANTHROPIC_MODELS = [
-    "claude-opus-4-20250514", "claude-opus-4",
-    "claude-sonnet-4-20250514", "claude-sonnet-4", "claude-sonnet-4-5-20250929", "claude-sonnet-4-5",
-    "claude-haiku-4-20250514", "claude-haiku-4", "claude-haiku-3-5-20241022", "claude-haiku-3-5",
+    "claude-fable-5",
+    "claude-opus-4-8",
+    "claude-opus-4-7",
+    "claude-sonnet-4-6",
+    "claude-opus-4-6",
+    "claude-opus-4-5-20251101",
+    "claude-haiku-4-5-20251001",
+    "claude-sonnet-4-5-20250929",
+    "claude-opus-4-1-20250805",
+    "claude-opus-4-20250514",
+    "claude-sonnet-4-20250514",
 ]
 
 
@@ -1033,14 +1041,19 @@ def list_model_ids(
     if cached:
         return cached
     provider = _detect_provider(base_chat_url)
-    if provider == "anthropic":
-        return list(ANTHROPIC_MODELS)
     try:
         h = {}
         if headers:
             h.update(headers)
         if provider == "ollama":
             models_url = _ollama_api_root(base_chat_url) + "/tags"
+        elif provider == "anthropic":
+            api_root = (base_chat_url or "").strip().rstrip("/")
+            if api_root.endswith("/v1/messages"):
+                api_root = api_root[: -len("/v1/messages")]
+            elif api_root.endswith("/v1"):
+                api_root = api_root[: -len("/v1")]
+            models_url = api_root + "/v1/models"
         else:
             from src.endpoint_resolver import build_models_url
 
@@ -1055,8 +1068,14 @@ def list_model_ids(
                 for m in (data.get("models") or [])
                 if m.get("name") or m.get("model")
             ]
-        return model_ids
+        if model_ids:
+            return filter_free_model_ids(base_chat_url, model_ids)
+        if provider == "anthropic":
+            return list(ANTHROPIC_MODELS)
+        return []
     except Exception:
+        if provider == "anthropic":
+            return list(ANTHROPIC_MODELS)
         try:
             if ":11434" in base_chat_url or "ollama" in base_chat_url.lower():
                 root = base_chat_url.replace("/v1/chat/completions", "").replace("/chat/completions", "").rstrip("/")

@@ -3,18 +3,26 @@ Uses mock imports to avoid loading the full app stack."""
 
 import asyncio
 import sys
+import importlib.util
 from unittest.mock import MagicMock
 
 import pytest
+
+
+def _has_module(mod_name: str) -> bool:
+    try:
+        return importlib.util.find_spec(mod_name) is not None
+    except (ImportError, ValueError):
+        return False
 
 # Mock heavy dependencies before importing
 for mod in [
     'sqlalchemy', 'sqlalchemy.orm', 'sqlalchemy.ext', 'sqlalchemy.ext.declarative',
     'sqlalchemy.ext.hybrid', 'sqlalchemy.sql', 'sqlalchemy.sql.expression',
     'src.database',
-    'core.models', 'core.database',
+    'core.models',
 ]:
-    if mod not in sys.modules:
+    if mod not in sys.modules and not _has_module(mod):
         sys.modules[mod] = MagicMock()
 
 import src.context_compactor as cc

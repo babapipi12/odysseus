@@ -1,5 +1,6 @@
 # src/constants.py
 """Application-wide constants and configuration values."""
+from collections import namedtuple
 import os
 
 APP_VERSION = "1.0.0"
@@ -83,6 +84,47 @@ CLEANUP_INTERVAL_HOURS = int(os.getenv("CLEANUP_INTERVAL_HOURS", "24"))
 DEFAULT_TEMPERATURE = 1.0
 DEFAULT_MAX_TOKENS = 0
 
+# ToolBlock is used across parsing, schemas, and execution
+ToolBlock = namedtuple("ToolBlock", ["tool_type", "content"])
+
+# Tool types that trigger execution
+TOOL_TAGS = {
+    "bash", "python", "web_search", "web_fetch", "read_file", "write_file", "edit_file",
+    "grep", "glob", "ls",
+    "create_document", "update_document", "edit_document",
+    "search_chats",
+    "chat_with_model", "create_session", "list_sessions",
+    "send_to_session",
+    "pipeline",
+    "manage_session", "manage_memory", "list_models",
+    "ui_control", "generate_image", "ask_user", "update_plan",
+    "manage_tasks", "api_call", "ask_teacher", "manage_skills",
+    "suggest_document",
+    "manage_endpoints", "manage_mcp", "manage_webhooks",
+    "manage_tokens", "manage_documents", "manage_settings",
+    "manage_notes", "manage_calendar",
+    "resolve_contact", "manage_contact", "list_email_accounts", "send_email", "list_emails",
+    "read_email", "reply_to_email", "bulk_email", "archive_email",
+    "delete_email", "mark_email_read",
+    "download_model", "serve_model",
+    "list_served_models", "stop_served_model",
+    "list_downloads", "cancel_download",
+    "search_hf_models", "list_cached_models",
+    "list_serve_presets", "serve_preset", "adopt_served_model",
+    "list_cookbook_servers",
+    "edit_image", "trigger_research", "manage_research",
+    "app_api",
+    "desktop_control", "ui_intelligence", "plan_manager",
+    "recovery_manager", "autonomous_task", "nl_shell",
+    "planner", "plan", "agent_dispatcher",
+    "rollback", "recover", "long_task", "natural_shell",
+    "ui_tree", "accessibility_tree", "ocr", "browser_structure",
+}
+
+# Execution limits
+MAX_AGENT_ROUNDS = 20
+SHELL_TIMEOUT = 60
+PYTHON_TIMEOUT = 30
 
 def internal_api_base() -> str:
     """Base URL for in-process loopback calls to Odysseus's own API.

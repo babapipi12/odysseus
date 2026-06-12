@@ -2,6 +2,7 @@
 and _append_tool_results. Uses mock imports to avoid loading the full app stack."""
 
 import sys
+import importlib.util
 from unittest.mock import MagicMock
 
 _MOCKED_IMPORTS = [
@@ -13,6 +14,13 @@ _MOCKED_IMPORTS = [
 ]
 _INJECTED_IMPORT_STUBS = {}
 _PREEXISTING_AGENT_LOOP = sys.modules.get("src.agent_loop")
+
+
+def _has_module(mod_name: str) -> bool:
+    try:
+        return importlib.util.find_spec(mod_name) is not None
+    except (ImportError, ValueError):
+        return False
 
 
 def _drop_module_if_same(name, expected):
@@ -27,7 +35,7 @@ def _drop_module_if_same(name, expected):
 # Mock heavy dependencies before importing. Only clean up stubs this file
 # created so pre-existing conftest/pytest modules keep their intended state.
 for mod in _MOCKED_IMPORTS:
-    if mod not in sys.modules:
+    if mod not in sys.modules and not _has_module(mod):
         stub = MagicMock()
         sys.modules[mod] = stub
         _INJECTED_IMPORT_STUBS[mod] = stub

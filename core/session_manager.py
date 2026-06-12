@@ -606,7 +606,42 @@ class SessionManager:
         }
 
     def save_sessions(self):
-        """No-op for DB compatibility."""
+        """Persist cached session metadata to the database.
+
+        Message history is written by the message-specific methods above. This
+        method exists for route code that mutates session metadata in memory
+        first, such as resolving provider auth headers after session creation.
+        """
+        if not self.sessions:
+            return
+
+        db = SessionLocal()
+        try:
+            now = datetime.now(timezone.utc)
+            for session in self.sessions.values():
+                db_session = db.query(DbSession).filter(DbSession.id == session.id).first()
+                if not db_session:
+                    continue
+                db_session.name = session.name
+                db_session.endpoint_url = session.endpoint_url
+                db_session.model = session.model
+                db_session.rag = session.rag
+                db_session.headers = session.headers or {}
+                db_session.archived = session.archived
+                if hasattr(db_session, "owner"):
+                    db_session.owner = session.owner
+                if hasattr(db_session, "is_important"):
+                    db_session.is_important = getattr(session, "is_important", False) or False
+                if hasattr(db_session, "message_count"):
+                    db_session.message_count = getattr(session, "message_count", len(session.history)) or 0
+                db_session.updated_at = now
+            db.commit()
+        except Exception as e:
+            db.rollback()
+            logger.error(f"Error saving sessions: {e}")
+            raise
+        finally:
+            db.close()
 
     # ------------------------------------------------------------------
     # Cleanup

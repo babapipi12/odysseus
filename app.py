@@ -38,6 +38,7 @@ load_dotenv(encoding="utf-8-sig")
 import asyncio
 import logging
 import secrets
+import time
 from datetime import datetime
 from typing import Dict
 
@@ -292,6 +293,8 @@ if AUTH_ENABLED:
             # Cloudflare tunnel / reverse proxy. Keep LOCALHOST_BYPASS=false for
             # network-exposed deployments regardless.
             if LOCALHOST_BYPASS and _is_trusted_loopback(request):
+                request.state.current_user = "admin"
+                request.state.api_token = False
                 return await call_next(request)
             if not auth_manager.is_configured:
                 # No users yet — redirect to login for first-time setup
@@ -574,6 +577,10 @@ app.include_router(setup_preset_routes(preset_manager))
 # Diagnostics
 from routes.diagnostics_routes import setup_diagnostics_routes
 app.include_router(setup_diagnostics_routes(rag_manager, rag_available, research_handler))
+
+# Health
+from routes.health_routes import setup_health_routes
+app.include_router(setup_health_routes())
 
 # Cleanup
 from routes.cleanup_routes import setup_cleanup_routes
@@ -1084,6 +1091,8 @@ async def _startup_event():
     from src.cookbook_serve_lifecycle import cookbook_serve_lifecycle_loop
     _startup_tasks.append(asyncio.create_task(cookbook_serve_lifecycle_loop()))
 
+    # Store startup health snapshot for /api/health
+    app.state.startup_time = time.time()
     logger.info("Application startup complete")
 
 async def _shutdown_event():

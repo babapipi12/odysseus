@@ -11,7 +11,7 @@ import logging
 import re
 from typing import List, Optional
 
-from src.agent_tools import ToolBlock, TOOL_TAGS
+from src.constants import ToolBlock, TOOL_TAGS
 
 logger = logging.getLogger(__name__)
 

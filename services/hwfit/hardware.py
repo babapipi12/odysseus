@@ -650,7 +650,11 @@ def detect_system(host="", ssh_port="", platform="", fresh=False):
     # "unknown" CPU and no GPU on Windows (and os.sysconf doesn't even exist),
     # so detect locally via PowerShell/WMI instead. _detect_windows() runs the
     # same probe used for remote Windows, but _run() executes it locally.
-    if not _remote_host and os.name == "nt":
+    #
+    # Keep the Apple Silicon probe ahead of this early return when tests or
+    # future compatibility shims explicitly provide Metal GPU data. On real
+    # Windows hosts _detect_apple_silicon() returns None immediately.
+    if not _remote_host and os.name == "nt" and _detect_apple_silicon() is None:
         result = _detect_windows()
         if result:
             _cache_by_host[cache_key] = (now, result)

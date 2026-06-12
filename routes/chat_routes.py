@@ -310,6 +310,9 @@ def setup_chat_routes(
 ) -> APIRouter:
     router = APIRouter(tags=["chat"])
 
+    from src.rate_limiter import RateLimiter
+    _chat_limiter = RateLimiter(max_requests=30, window_seconds=60)
+
     # ------------------------------------------------------------------ #
     # POST /api/chat (non-streaming)
     # ------------------------------------------------------------------ #
@@ -317,6 +320,9 @@ def setup_chat_routes(
     async def chat_endpoint(request: Request, chat_request: ChatRequest) -> Dict[str, str]:
         _set_user_time_from_request(request)
 
+        _user_key = get_current_user(request) or (request.client.host if request.client else "unknown")
+        if not _chat_limiter.check(_user_key):
+            raise HTTPException(429, "Chat rate limit exceeded — try again in a moment")
         message = chat_request.message
         session = chat_request.session
         att_ids = chat_request.attachments or []
@@ -424,6 +430,9 @@ def setup_chat_routes(
     # ------------------------------------------------------------------ #
     @router.post("/api/chat_stream")
     async def chat_stream(request: Request) -> StreamingResponse:
+        _user_key = get_current_user(request) or (request.client.host if request.client else "unknown")
+        if not _chat_limiter.check(_user_key):
+            raise HTTPException(429, "Chat rate limit exceeded — try again in a moment")
         body = None
         try:
             if request.headers.get("content-type", "").startswith("application/json"):

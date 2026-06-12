@@ -1839,7 +1839,10 @@ class TaskScheduler:
                 *([DbSession.owner == owner] if owner else []),
             ).order_by(DbSession.created_at.desc()).first()
             if recent:
-                return recent.endpoint_url, recent.model
+                endpoint_url = recent.endpoint_url
+                model = recent.model
+                if isinstance(endpoint_url, str) and isinstance(model, str):
+                    return endpoint_url, model
         except Exception:
             pass
         return None, None
