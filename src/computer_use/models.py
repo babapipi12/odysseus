@@ -1,4 +1,5 @@
 """Pydantic models for the Computer Use module."""
+import time
 from typing import Optional, Literal
 from pydantic import BaseModel
 
@@ -32,6 +33,7 @@ class SessionStore:
             "history": [],
             "status": "running",
             "pending_action": None,
+            "created_at": time.time(),
         }
         cls._sessions[session_id] = session
         return session
@@ -47,3 +49,11 @@ class SessionStore:
     @classmethod
     def all(cls) -> dict:
         return cls._sessions
+
+    @classmethod
+    def cleanup_expired_sessions(cls, ttl: int = 3600) -> None:
+        """Remove sessions older than *ttl* seconds (default: 1 hour)."""
+        cutoff = time.time() - ttl
+        expired = [sid for sid, s in cls._sessions.items() if s.get("created_at", 0) < cutoff]
+        for sid in expired:
+            cls._sessions.pop(sid, None)

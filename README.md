@@ -45,6 +45,25 @@ A full, hover-to-play tour lives on the landing page (`docs/index.html`).
 
 </details>
 
+## Computer Use
+
+Computer Use gives the agent eyes and hands on the desktop. It runs a screenshot → Claude vision → approve/deny → execute loop: Claude looks at the screen, decides what to do next, and asks you to approve or deny each action before anything is run.
+
+**Safety gate.** Every action requires explicit user approval. Additionally, `SafetyController` must be unlocked before `desktop_control` actions (mouse, keyboard, shell) can execute — the agent cannot bypass this.
+
+**UI.** Click **🖥️ Computer Use** in the toolbar to open the panel, enter a task, and step through the approval queue as Claude works.
+
+**API endpoints.**
+
+| Method | Path | Description |
+|--------|------|-------------|
+| `POST` | `/api/computer-use/start` | Create a session, returns `session_id` |
+| `GET` | `/api/computer-use/stream/{id}` | SSE stream — screenshot events + approval requests |
+| `POST` | `/api/computer-use/approve/{id}` | Approve or deny the pending action |
+| `DELETE` | `/api/computer-use/stop/{id}` | Stop and clean up a session |
+
+**Required env var.** `ANTHROPIC_API_KEY` — Computer Use calls the Claude API for vision.
+
 ## Quick Start
 
 Defaults work out of the box: clone, run, then configure models/search/email

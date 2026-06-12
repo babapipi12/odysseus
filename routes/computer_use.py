@@ -11,6 +11,7 @@ import asyncio
 import json
 import logging
 import uuid
+from functools import partial
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -44,6 +45,7 @@ async def start_task(req: StartTaskRequest, request: Request):
     if not owner:
         raise HTTPException(401, "Authentication required")
 
+    SessionStore.cleanup_expired_sessions()
     session_id = req.session_id or str(uuid.uuid4())
     SessionStore.create(session_id, req.task)
     logger.info("Computer Use session started: %s — %s", session_id, req.task[:80])
@@ -97,7 +99,7 @@ async def approve_action(session_id: str, req: ApprovalRequest, request: Request
     if req.approved:
         action_data = req.edited_action or pending["action"]
         action = Action(**action_data)
-        result = execute_action(action)
+        result = await asyncio.get_event_loop().run_in_executor(None, partial(execute_action, action))
 
         # Record in conversation history so Claude has context
         session["history"].append({
@@ -140,6 +142,7 @@ async def stop_session(session_id: str, request: Request):
 async def list_sessions(request: Request):
     """List active sessions — admin only."""
     owner = getattr(request.state, "current_user", None)
+    SessionStore.cleanup_expired_sessions()
     sessions = SessionStore.all()
     return {
         sid: {"task": s["task"], "status": s["status"]}

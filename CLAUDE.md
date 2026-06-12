@@ -58,6 +58,11 @@ src/
     memory_storage.py        SQLite persistence
     memory_models.py         Preference and workflow execution data models
   planning/                  Multi-step plan generation, execution, verification
+  computer_use/              Computer Use: screenshot → Claude vision → approve/deny → execute loop
+    screenshot.py            mss screen capture → base64 PNG (monitor-aware)
+    input_controller.py      pyautogui: click/type/key/drag/scroll/move — sync, run_in_executor in routes
+    computer_use_agent.py    One-step loop: screenshot → Claude vision → yield approval_required
+    models.py                SessionStore (in-memory, TTL cleanup), ApprovalRequest, ActionResult
   embeddings.py              Embedding provider abstraction (HTTP API or FastEmbed fallback)
   rag_singleton.py           Lazy ChromaDB init with throttled retry
   rate_limiter.py            Sliding-window per-key rate limiter (used by auth + chat)
@@ -101,6 +106,26 @@ Each tool is a `do_*` async function. `execute_tool_block()` dispatches by tool 
 - `ocr` → image → text
 - `best_effort` → tries accessibility first, falls back to OCR
 
+### Computer Use (`src/computer_use/`)
+```
+POST /api/computer-use/start → stream → approve → execute loop
+
+Each call to GET /api/computer-use/stream/{id}:
+  1. Takes a screenshot (mss, scaled to ≤1280px wide)
+  2. Sends screenshot + task to Claude vision (claude-sonnet-4-6)
+  3. Claude returns JSON action: {type, x, y, text, key, description, ...}
+  4. Yields approval_required SSE event — frontend shows screenshot + action
+  5. User calls POST /api/computer-use/approve/{id} with {approved: true/false}
+  6. On approve: execute_action() runs via run_in_executor (non-blocking)
+  7. Conversation history grows; caller loops back to /stream for next step
+```
+
+SessionStore is in-memory (resets on restart). Sessions expire after 1 hour via
+`cleanup_expired_sessions()` called on `/start` and `/sessions`.
+
+Safety: `pyautogui.FAILSAFE = True`, `PAUSE = 0.3`. Destructive actions (description
+contains delete/send/remove/purchase) are flagged with `destructive_warning: true`.
+
 ### Hands (`do_desktop_control` in `src/tool_implementations.py`)
 Full PC control: `screenshot`, `click`, `move`, `drag`, `type`, `press`, `hotkey`, `shell`, `read_file`, `write_file`, `list_dir`, `focus_window`, `launch_app`, `clipboard_get/set`. Requires `pyautogui`, `Pillow`, `pygetwindow`.
 
@@ -133,6 +158,9 @@ Safety gate: `SafetyController` in `src/safety.py`. PC control tools are blocked
 | Memory not persisting | `src/memory/memory_storage.py`, `src/memory_vector.py` |
 | Startup slow (~25s) | Normal — FastEmbed model load + ChromaDB connection attempts |
 | Chat 429 errors | `routes/chat_routes.py` — `_chat_limiter` |
+| Computer Use not starting | `routes/computer_use.py` — auth check, `SessionStore.create` |
+| Screenshot black/fails | `src/computer_use/screenshot.py` — mss monitor index, ANTHROPIC_API_KEY set |
+| Action approved but nothing happens | `src/computer_use/input_controller.py` — pyautogui installed? FAILSAFE triggered? |
 
 ---
 
