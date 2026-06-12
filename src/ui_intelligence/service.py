@@ -25,7 +25,15 @@ async def run_ui_intelligence(content: str, owner: str = "") -> dict:
     action = lines[0].strip().lower() if lines else ""
     args = "\n".join(lines[1:]).strip()
 
-    if action in ("accessibility_tree", "snapshot"):
+    if action == "browser_task":
+        from src.ui_intelligence.browser_agent import browser_agent_task
+        return await browser_agent_task(args)
+
+    elif action == "windows_task":
+        from src.ui_intelligence.accessibility_tree import windows_use_task
+        return await windows_use_task(args)
+
+    elif action in ("accessibility_tree", "snapshot"):
         from src.ui_intelligence.accessibility_tree import get_accessibility_tree
         window = args or None
         result = get_accessibility_tree(window_title=window)
@@ -79,8 +87,8 @@ async def run_ui_intelligence(content: str, owner: str = "") -> dict:
         return {
             "error": (
                 f"Unknown ui_intelligence action: '{action}'. "
-                "Valid actions: accessibility_tree, ocr, browser_navigate, "
-                "browser_snapshot, browser_click, browser_fill, best_effort"
+                "Valid actions: browser_task, windows_task, accessibility_tree, ocr, "
+                "browser_navigate, browser_snapshot, browser_click, browser_fill, best_effort"
             ),
             "exit_code": 1,
         }

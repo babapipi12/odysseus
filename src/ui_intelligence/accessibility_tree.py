@@ -1,11 +1,47 @@
 """
-Windows UI Automation tree via pywinauto.
-Returns a simplified dict tree of focusable elements for precise targeting.
+Windows UI Automation tree.
+
+Two backends — best available is used:
+1. windows-use (preferred): LLM-driven Windows GUI agent with 13 tools.
+   Install: pip install windows-use   https://github.com/CursorTouch/Windows-Use
+2. pywinauto (fallback): raw UI Automation tree traversal.
+   Install: pip install pywinauto
 """
 import logging
+import os
 from typing import Optional
 
 logger = logging.getLogger(__name__)
+
+
+async def windows_use_task(task: str, model_api_key: str = "") -> dict:
+    """
+    Run a Windows GUI task via the windows-use agent (https://github.com/CursorTouch/Windows-Use).
+    No screenshot vision required — uses UI Automation API directly.
+    Falls back to a 'not available' message if windows-use is not installed.
+    """
+    try:
+        from windows_use import Agent
+        from langchain_anthropic import ChatAnthropic
+
+        api_key = model_api_key or os.getenv("ANTHROPIC_API_KEY", "")
+        agent = Agent(
+            task=task,
+            llm=ChatAnthropic(model="claude-sonnet-4-6", api_key=api_key),
+        )
+        result = await agent.run()
+        return {"output": str(result), "exit_code": 0}
+    except ImportError:
+        return {
+            "output": (
+                "windows-use not installed. "
+                "Run: pip install windows-use  (https://github.com/CursorTouch/Windows-Use)"
+            ),
+            "exit_code": 1,
+        }
+    except Exception as exc:
+        logger.exception("windows-use task failed")
+        return {"error": str(exc), "exit_code": 1}
 
 
 def get_accessibility_tree(window_title: Optional[str] = None) -> dict:

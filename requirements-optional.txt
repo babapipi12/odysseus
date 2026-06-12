@@ -34,3 +34,35 @@ PyMuPDF
 # [all]/Azure/audio extras (cloud + heavy). Pinned to a release >30 days old per
 # the dependency-age discussion in issue #485.
 markitdown[docx,pptx,xlsx,xls]==0.1.5
+
+# ── Computer Use / Desktop Automation (optional, enhances src/computer_use) ──
+
+# browser-use: LLM-driven browser automation with memory (50k+ ⭐)
+# Wraps Playwright with multi-tab support, auth-aware, real Chrome profiles.
+# Install to get richer web automation inside the agent loop.
+# https://github.com/browser-use/browser-use
+browser-use[core]
+
+# windows-use: Windows GUI automation via UI Automation API (no vision needed)
+# 13 specialized tools: click, type, scroll, file ops, PowerShell, virtual desktops.
+# Install on Windows for faster, more reliable GUI control than screenshot-based.
+# https://github.com/CursorTouch/Windows-Use
+windows-use
+
+# pynput: Low-level cross-platform mouse/keyboard control and listener.
+# Used as a lightweight fallback when pyautogui is unavailable.
+# https://github.com/moses-palmer/pynput
+pynput
+
+# pywinauto: Windows UI Automation tree (src/ui_intelligence/accessibility_tree.py)
+# Enables accessibility-tree-based element targeting without needing vision.
+pywinauto
+
+# pytesseract + easyocr: OCR from images (src/ui_intelligence/ocr.py)
+# Install for text extraction from screenshots. Tesseract binary required separately.
+pytesseract
+easyocr
+
+# playwright: Browser agent (src/ui_intelligence/browser_agent.py)
+# After install: playwright install chromium
+playwright

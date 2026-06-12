@@ -1,11 +1,46 @@
 """
-Playwright browser automation — navigate, click, fill, read DOM structure.
-Requires: pip install playwright && playwright install chromium
+Browser automation — two backends, best available is used:
+
+1. browser-use (preferred, 50k⭐): LLM-driven, multi-tab, auth-aware Chrome.
+   Install: pip install browser-use[core]   https://github.com/browser-use/browser-use
+
+2. Playwright (fallback): raw browser control.
+   Install: pip install playwright && playwright install chromium
 """
 import logging
 from typing import Optional
 
 logger = logging.getLogger(__name__)
+
+
+async def browser_agent_task(task: str, model_api_key: str = "") -> dict:
+    """
+    Run an open-ended browser task via browser-use (if installed).
+    Falls back to a plain 'not available' message if browser-use is missing.
+
+    Example: browser_agent_task("Find the latest Python release notes")
+    """
+    try:
+        import os
+        from browser_use import Agent
+        from langchain_anthropic import ChatAnthropic
+
+        api_key = model_api_key or os.getenv("ANTHROPIC_API_KEY", "")
+        llm = ChatAnthropic(model="claude-sonnet-4-6", api_key=api_key)
+        agent = Agent(task=task, llm=llm)
+        result = await agent.run()
+        return {"output": str(result), "exit_code": 0}
+    except ImportError:
+        return {
+            "output": (
+                "browser-use not installed. "
+                "Run: pip install browser-use[core]  (https://github.com/browser-use/browser-use)"
+            ),
+            "exit_code": 1,
+        }
+    except Exception as exc:
+        logger.exception("browser-use task failed")
+        return {"error": str(exc), "exit_code": 1}
 
 
 async def browser_navigate(url: str, headless: bool = False) -> dict:

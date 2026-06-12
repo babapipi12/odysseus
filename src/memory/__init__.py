@@ -219,6 +219,7 @@ class MemoryManager:
         contact_words = ["phone", "email", "address", "contact", "number", "where", "located", "reach"]
         preference_words = ["like", "prefer", "favorite", "want", "love", "hate", "dislike", "enjoy", "interested"]
         task_words = ["todo", "task", "remind", "meeting", "appointment", "schedule", "deadline"]
+        fact_words = ["what", "when", "where", "how", "why", "explain", "describe", "information", "know"]
         query_lower = query.lower()
         query_type = None
         if any(word in query_lower for word in identity_words):
@@ -229,6 +230,8 @@ class MemoryManager:
             query_type = "preference"
         elif any(word in query_lower for word in task_words):
             query_type = "task"
+        elif any(word in query_lower for word in fact_words):
+            query_type = "fact"
         relevant = []
         identity_memories = []
         other_memories = []
